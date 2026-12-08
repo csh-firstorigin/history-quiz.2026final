@@ -54,9 +54,8 @@ kbd{border:1px solid var(--line);border-radius:3px;padding:0 5px;font:.85em mono
 <div class="chips" id="chips"></div>
 <div class="tools"><button class="tog" id="shuf" aria-pressed="false">シャッフル</button><button class="tog" id="wrongOnly" aria-pressed="false">間違った問題</button><button class="tog" id="statBtn" aria-pressed="false">統計</button><span class="cnt" id="cnt"></span></div>
 <section class="collect" aria-label="回答の記録">
-<p>チェック中に入力して答えた回答は、記録用のGoogleスプレッドシートに送信されます。</p>
-<label><input id="recordConsent" type="checkbox">回答の記録に同意する</label>
-<p>問題文・入力した回答・正誤・端末区分（スマホ／タブレット／PC）を記録します。名前・メールアドレス・端末の機種名は送りません。送信先のGoogleで接続情報が扱われる場合があります。</p>
+<p><strong>サービス向上のため、回答データを収集しています。</strong></p>
+<p>入力して答えた回答ごとに、問題文・回答・正誤・端末区分（スマホ／タブレット／PC）を記録用Googleスプレッドシートへ自動送信します。名前・メールアドレス・端末の機種名は送りません。送信先のGoogleで接続情報が扱われる場合があります。</p>
 <p id="recordStatus" class="collect-status" aria-live="polite"></p>
 </section>
 <div class="bar"><i id="prog"></i></div>
@@ -400,7 +399,7 @@ let mode="quiz",hl=false,imp=false,ws=false,sel=new Set(),shuf=false,wo=false,li
 const K=()=>ws?"w":"q",arr=()=>ws?WD:D,cur=()=>arr()[list[i]];
 const RECORD_URL="https://script.google.com/macros/s/AKfycbxdGf1LJR32EN0utA32gfq_F8RCXMnDg05q0YoFjAEkcRftJqkR05gho8BRzsGrAAMG/exec";
 function deviceType(){const ua=navigator.userAgent||"";if(navigator.userAgentData?.mobile||/iPhone|iPod|Android.*Mobile/i.test(ua))return "スマホ";if(/iPad|Tablet|Android/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))return "タブレット";return "PC"}
-function sendRecord(ok){if(!$('recordConsent').checked||!typed.trim())return;const d=cur();const payload={question:d.q.slice(0,500),answer:typed.slice(0,500),correct:!!ok,device:deviceType(),mode:ws?"記述":imp?"重要問題":"一問一答"};fetch(RECORD_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(payload)}).then(()=>{$("recordStatus").textContent="送信リクエストを送りました。記録状況はシートで確認してください。"}).catch(()=>{$("recordStatus").textContent="送信できませんでした。"})}
+function sendRecord(ok){if(!typed.trim())return;const d=cur();const payload={question:d.q.slice(0,500),answer:typed.slice(0,500),correct:!!ok,device:deviceType(),mode:ws?"記述":imp?"重要問題":"一問一答"};fetch(RECORD_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(payload)}).then(()=>{$("recordStatus").textContent="回答を記録先へ送信しました。"}).catch(()=>{$("recordStatus").textContent="送信できませんでした。"})}
 function rec(ok,add){const c=cur().c,d=dk();const a=X.c[c]||(X.c[c]={n:0,ok:0}),b=X.d[d]||(X.d[d]={n:0,ok:0});if(add){a.n++;b.n++}const v=ok?1:-1;if(ok||!add){a.ok+=ok?1:-1;b.ok+=ok?1:-1}
  if(add&&!ok){a.ok+=0}}
 function setV(ok,first){verdict=ok?"ok":"ng";const w=wrong[K()];if(ok)w.delete(list[i]);else w.add(list[i]);
