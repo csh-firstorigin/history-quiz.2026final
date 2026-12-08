@@ -17,6 +17,9 @@ h1{font-size:1.25rem;margin:4px 0 2px}
 .chip,.tog{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:.82rem;cursor:pointer}
 .chip[aria-pressed=true],.tog[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
 .tools{display:flex;gap:6px;margin:8px 0;align-items:center;flex-wrap:wrap}
+.collect{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:.8rem;color:var(--sub)}
+.collect p{margin:0 0 6px}.collect label{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:700;cursor:pointer}.collect input{width:18px;height:18px;accent-color:var(--acc)}
+.collect-status{min-height:1.2em;margin-top:4px!important}
 .cnt{margin-left:auto;font-size:.85rem;color:var(--sub)}
 .tabs{display:flex;gap:0;margin:6px 0 10px;border:1px solid var(--acc);border-radius:10px;overflow:hidden}
 .tab{flex:1;border:0;background:var(--card);color:var(--ink);padding:12px;font:inherit;font-weight:700;cursor:pointer}
@@ -50,6 +53,12 @@ kbd{border:1px solid var(--line);border-radius:3px;padding:0 5px;font:.85em mono
 <div class="tabs"><button class="tab" id="tq" aria-pressed="true">一問一答（275問）</button><button class="tab" id="ti" aria-pressed="false">重要問題（194問）</button><button class="tab" id="tw" aria-pressed="false">記述（33問）</button></div>
 <div class="chips" id="chips"></div>
 <div class="tools"><button class="tog" id="shuf" aria-pressed="false">シャッフル</button><button class="tog" id="wrongOnly" aria-pressed="false">間違った問題</button><button class="tog" id="statBtn" aria-pressed="false">統計</button><span class="cnt" id="cnt"></span></div>
+<section class="collect" aria-label="回答の記録">
+<p>チェック中に入力して答えた回答は、記録用のGoogleスプレッドシートに送信されます。</p>
+<label><input id="recordConsent" type="checkbox">回答の記録に同意する</label>
+<p>問題文・入力した回答・正誤・端末区分（スマホ／タブレット／PC）を記録します。名前・メールアドレス・端末の機種名は送りません。送信先のGoogleで接続情報が扱われる場合があります。</p>
+<p id="recordStatus" class="collect-status" aria-live="polite"></p>
+</section>
 <div class="bar"><i id="prog"></i></div>
 <div id="view"></div>
 <p class="hint"><kbd>Enter</kbd> 答える/次へ ／ 記述は Shift+Enter で改行</p>
@@ -389,12 +398,15 @@ const save=()=>{X.q=[...wrong.q];X.w=[...wrong.w];try{localStorage.setItem("hist
 const dk=()=>{const t=new Date();return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")};
 let mode="quiz",hl=false,imp=false,ws=false,sel=new Set(),shuf=false,wo=false,list=[],i=0,shown=false,verdict=null,typed="",right=0,hits=[];
 const K=()=>ws?"w":"q",arr=()=>ws?WD:D,cur=()=>arr()[list[i]];
+const RECORD_URL="https://script.google.com/macros/s/AKfycbxdGf1LJR32EN0utA32gfq_F8RCXMnDg05q0YoFjAEkcRftJqkR05gho8BRzsGrAAMG/exec";
+function deviceType(){const ua=navigator.userAgent||"";if(navigator.userAgentData?.mobile||/iPhone|iPod|Android.*Mobile/i.test(ua))return "スマホ";if(/iPad|Tablet|Android/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))return "タブレット";return "PC"}
+function sendRecord(ok){if(!$('recordConsent').checked||!typed.trim())return;const d=cur();const payload={question:d.q.slice(0,500),answer:typed.slice(0,500),correct:!!ok,device:deviceType(),mode:ws?"記述":imp?"重要問題":"一問一答"};fetch(RECORD_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(payload)}).then(()=>{$("recordStatus").textContent="送信リクエストを送りました。記録状況はシートで確認してください。"}).catch(()=>{$("recordStatus").textContent="送信できませんでした。"})}
 function rec(ok,add){const c=cur().c,d=dk();const a=X.c[c]||(X.c[c]={n:0,ok:0}),b=X.d[d]||(X.d[d]={n:0,ok:0});if(add){a.n++;b.n++}const v=ok?1:-1;if(ok||!add){a.ok+=ok?1:-1;b.ok+=ok?1:-1}
  if(add&&!ok){a.ok+=0}}
 function setV(ok,first){verdict=ok?"ok":"ng";const w=wrong[K()];if(ok)w.delete(list[i]);else w.add(list[i]);
  const c=cur().c,d=dk(),a=X.c[c]||(X.c[c]={n:0,ok:0}),b=X.d[d]||(X.d[d]={n:0,ok:0});
  if(first){a.n++;b.n++;if(ok){a.ok++;b.ok++;right++}}else{const t=ok?1:-1;a.ok+=t;b.ok+=t;right+=t}
- save()}
+ save();if(first)sendRecord(ok)}
 function chips(){$("chips").style.display="flex";$("chips").innerHTML=["すべて",...CS].map((t,k)=>{const v=k-1,on=v<0?sel.size===0:sel.has(v);return `<button class="chip" aria-pressed="${on}" data-k="${v}">${t}</button>`}).join("")}
 function build(){mode="quiz";$("statBtn").setAttribute("aria-pressed","false");list=arr().map((d,k)=>k).filter(k=>(sel.size===0||sel.has(ws?WD[k].u:D[k].c))&&(!wo||wrong[K()].has(k))&&(!imp||ws||D[k].h||D[k].r));if(shuf)list.sort(()=>Math.random()-.5);i=0;shown=false;verdict=null;typed="";right=0;render()}
 function renderStats(){
