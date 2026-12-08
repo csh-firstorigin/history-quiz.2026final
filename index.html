@@ -17,9 +17,9 @@ h1{font-size:1.25rem;margin:4px 0 2px}
 .chip,.tog{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:.82rem;cursor:pointer}
 .chip[aria-pressed=true],.tog[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
 .tools{display:flex;gap:6px;margin:8px 0;align-items:center;flex-wrap:wrap}
-.collect{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:.8rem;color:var(--sub)}
-.collect p{margin:0 0 6px}.collect label{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:700;cursor:pointer}.collect input{width:18px;height:18px;accent-color:var(--acc)}
-.collect-status{min-height:1.2em;margin-top:4px!important}
+.collect{position:fixed;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:10;max-width:min(310px,calc(100vw - 16px));font-size:10px;line-height:1.45;color:var(--sub)}
+.collect details{border:1px solid var(--line);border-radius:8px;background:var(--card);box-shadow:0 2px 8px #0002;padding:4px 7px}.collect summary{cursor:pointer;list-style:none;white-space:nowrap}.collect summary::-webkit-details-marker{display:none}.collect-info{max-width:300px;padding:4px 2px 1px}.collect-info p{margin:0}
+.collect-status{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .cnt{margin-left:auto;font-size:.85rem;color:var(--sub)}
 .tabs{display:flex;gap:0;margin:6px 0 10px;border:1px solid var(--acc);border-radius:10px;overflow:hidden}
 .tab{flex:1;border:0;background:var(--card);color:var(--ink);padding:12px;font:inherit;font-weight:700;cursor:pointer}
@@ -54,8 +54,8 @@ kbd{border:1px solid var(--line);border-radius:3px;padding:0 5px;font:.85em mono
 <div class="chips" id="chips"></div>
 <div class="tools"><button class="tog" id="shuf" aria-pressed="false">シャッフル</button><button class="tog" id="wrongOnly" aria-pressed="false">間違った問題</button><button class="tog" id="statBtn" aria-pressed="false">統計</button><span class="cnt" id="cnt"></span></div>
 <section class="collect" aria-label="回答の記録">
-<p><strong>サービス向上のため、回答データを収集しています。</strong></p>
-<p>入力して答えた回答ごとに、問題文・回答・正誤・端末区分（スマホ／タブレット／PC）を記録用Googleスプレッドシートへ自動送信します。名前・メールアドレス・端末の機種名は送りません。送信先のGoogleで接続情報が扱われる場合があります。</p>
+<details><summary>回答を自動記録中 ⓘ</summary><div class="collect-info"><p>
+入力した問題・回答・正誤と、ブラウザから取得できる端末名・OS・ブラウザ情報を記録用Googleスプレッドシートへ自動送信します。端末名が取得できない場合があります。名前・メールアドレスは送りません。Googleで接続情報が扱われる場合があります。</p></div></details>
 <p id="recordStatus" class="collect-status" aria-live="polite"></p>
 </section>
 <div class="bar"><i id="prog"></i></div>
@@ -398,8 +398,8 @@ const dk=()=>{const t=new Date();return t.getFullYear()+"-"+String(t.getMonth()+
 let mode="quiz",hl=false,imp=false,ws=false,sel=new Set(),shuf=false,wo=false,list=[],i=0,shown=false,verdict=null,typed="",right=0,hits=[];
 const K=()=>ws?"w":"q",arr=()=>ws?WD:D,cur=()=>arr()[list[i]];
 const RECORD_URL="https://script.google.com/macros/s/AKfycbxdGf1LJR32EN0utA32gfq_F8RCXMnDg05q0YoFjAEkcRftJqkR05gho8BRzsGrAAMG/exec";
-function deviceType(){const ua=navigator.userAgent||"";if(navigator.userAgentData?.mobile||/iPhone|iPod|Android.*Mobile/i.test(ua))return "スマホ";if(/iPad|Tablet|Android/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))return "タブレット";return "PC"}
-function sendRecord(ok){if(!typed.trim())return;const d=cur();const payload={question:d.q.slice(0,500),answer:typed.slice(0,500),correct:!!ok,device:deviceType(),mode:ws?"記述":imp?"重要問題":"一問一答"};fetch(RECORD_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(payload)}).then(()=>{$("recordStatus").textContent="回答を記録先へ送信しました。"}).catch(()=>{$("recordStatus").textContent="送信できませんでした。"})}
+async function deviceInfo(){const ua=navigator.userAgent||"";let model="",platform=navigator.userAgentData?.platform||navigator.platform||"不明";try{const d=await navigator.userAgentData?.getHighEntropyValues(["model","platform"]);model=(d?.model||"").trim();platform=d?.platform||platform}catch{}if(!model){if(/iPhone|iPod/i.test(ua))model="iPhone/iPod（詳細型番は取得不可）";else if(/iPad/i.test(ua))model="iPad（詳細型番は取得不可）";else{const m=ua.match(/Android\s[^;)]*;\s*([^;)]+?)(?:\sBuild\/[^;)]+)?[;)]/i);if(m&&!/^(?:wv|mobile|linux|k)$/i.test(m[1].trim()))model=m[1].trim()}}const browser=/Edg\//.test(ua)?"Edge":/OPR\//.test(ua)?"Opera":/Chrome\/|CriOS\//.test(ua)?"Chrome":/Firefox\/|FxiOS\//.test(ua)?"Firefox":/Safari\//.test(ua)?"Safari":"不明";return "端末名:"+(model||"取得不可")+" / OS:"+platform+" / ブラウザ:"+browser}
+async function sendRecord(ok){if(!typed.trim())return;const d=cur();const payload={question:d.q.slice(0,500),answer:typed.slice(0,500),correct:!!ok,device:await deviceInfo(),mode:ws?"記述":imp?"重要問題":"一問一答"};fetch(RECORD_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(payload)}).then(()=>{$("recordStatus").textContent="回答を記録先へ送信しました。"}).catch(()=>{$("recordStatus").textContent="送信できませんでした。"})}
 function rec(ok,add){const c=cur().c,d=dk();const a=X.c[c]||(X.c[c]={n:0,ok:0}),b=X.d[d]||(X.d[d]={n:0,ok:0});if(add){a.n++;b.n++}const v=ok?1:-1;if(ok||!add){a.ok+=ok?1:-1;b.ok+=ok?1:-1}
  if(add&&!ok){a.ok+=0}}
 function setV(ok,first){verdict=ok?"ok":"ng";const w=wrong[K()];if(ok)w.delete(list[i]);else w.add(list[i]);
